@@ -8,7 +8,7 @@
 | 4. Failure and recovery | Passed 2026-12-30 |
 | 5. Pages | Passed 2026-12-30 |
 | 6. Browser check | Passed 2026-12-30 |
-| 7. Load | Not started |
+| 7. Load | Passed 2026-12-30 |
 | 8. Delivery | Not started |
 
 ## Gate output
@@ -47,6 +47,38 @@ passed each time: seven tests, each in Chromium and Firefox. `mix verify` exited
 259 tests passed. Problems the browsers found, now fixed in the app: a click on "Bid" or
 "Publish" before the live connection was up got lost, and form labels had too little
 contrast.
+
+**Phase 7:** `mix verify` exited 0 with 259 tests passed. The load test ran without
+crashes, and all invariants held for all 1,000 auctions afterwards. They closed during
+the test too, and every accepted bid was stored exactly once.
+
+```bash
+export MIX_ENV=prod SECRET_KEY_BASE=$(mix phx.gen.secret) \
+  DATABASE_URL=ecto://postgres:postgres@localhost/auction_house_load
+mix do ecto.create + ecto.migrate + run scripts/load.exs
+mix run scripts/load.exs --interval 500 --seconds 20   # double rate
+```
+
+Intel Core i9-9900K (8 cores, 16 threads), 32 GB RAM, NVMe SSD, Windows 10. The bidders,
+the app and PostgreSQL 17.12 (default settings, `fsync` on) shared this machine.
+
+| 1,000 auctions, 5,000 bidders | One bid per second each, 60 s | Two bids per second each, 20 s |
+|---|---|---|
+| Accepted bids | 288,066 (4,801/s) | 138,371 (6,919/s) |
+| Rejected: too low | 8,092 (135/s) | 43,282 (2,164/s) |
+| Rejected: already leading, rate limit | 21, 16 | 15, 76 |
+| Unknown outcomes | 0 | 0 |
+| Accepted bid, p50 / p99 | 1.4 ms / 31 ms | 32 ms / 89 ms |
+| Rejected bid, p50 / p99 | 17 ms / 54 ms | 50 ms / 451 ms |
+| Wait for a database connection, p50 / p99 | 0.1 ms / 29 ms | 31 ms / 120 ms |
+| Commit, p50 / p99 | 0.2 ms / 0.8 ms | 0.2 ms / 0.5 ms |
+| Use of the Erlang schedulers | 13.8% | 20.2% |
+| Memory per auction server, average / max | 88 KiB / 140 KiB | 93 KiB / 172 KiB |
+
+The first column is the offered load, not the maximum. In the second, bids mostly wait
+for one of the 10 database connections, not for the commit or the processor. Percentiles
+are accurate to about 2%. The test calls `Auctions.place_bid` directly, so it leaves out
+browsers, LiveView and the network, and it turns off the log line for each bid.
 
 ## Decisions where the specification is silent
 
