@@ -28,6 +28,8 @@ defmodule AuctionHouseWeb.AuctionLive.Show do
       |> assign(me: socket.assigns.current_scope && socket.assigns.current_scope.user.id)
       |> assign(amount: "", bidding: :idle, attempt: nil, notice: nil, announcement: nil)
       |> assign(viewers: nil, crash_button: @crash_button)
+      # Clicks before this would be lost silently, so the buttons wait for it.
+      |> assign(ready?: connected?(socket))
       |> load(id)
 
     {:ok, watch(socket, session)}
@@ -325,7 +327,7 @@ defmodule AuctionHouseWeb.AuctionLive.Show do
           </p>
 
           <.bidding :if={@auction.status == :live and not @seller?} {assigns} />
-          <.seller_actions :if={@seller?} auction={@auction} />
+          <.seller_actions :if={@seller?} auction={@auction} ready?={@ready?} />
           <p :if={@auction.status == :closed} id="result">{result_text(@auction, @standing)}</p>
           <p :if={@auction.status == :cancelled} id="result">The seller cancelled this auction.</p>
 
@@ -334,6 +336,7 @@ defmodule AuctionHouseWeb.AuctionLive.Show do
             id="crash"
             type="button"
             phx-click="crash"
+            disabled={not @ready?}
             class="btn btn-outline btn-error btn-sm"
           >
             Crash this auction
@@ -386,7 +389,10 @@ defmodule AuctionHouseWeb.AuctionLive.Show do
   defp bidding(assigns) do
     ~H"""
     <div id="bidding" phx-hook="BidForm" class="space-y-4">
-      <fieldset disabled={@bidding != :idle or @standing == :leading} class="space-y-4">
+      <fieldset
+        disabled={not @ready? or @bidding != :idle or @standing == :leading}
+        class="space-y-4"
+      >
         <legend class="sr-only">Place a bid</legend>
         <button
           id="bid-minimum"
@@ -461,6 +467,7 @@ defmodule AuctionHouseWeb.AuctionLive.Show do
           id="publish"
           type="button"
           phx-click="publish"
+          disabled={not @ready?}
           phx-disable-with="Publishing…"
           class="btn btn-primary"
         >
@@ -474,6 +481,7 @@ defmodule AuctionHouseWeb.AuctionLive.Show do
           id="cancel"
           type="button"
           phx-click="cancel"
+          disabled={not @ready?}
           data-confirm="Cancel this auction? This can't be undone."
           class="btn btn-ghost"
         >

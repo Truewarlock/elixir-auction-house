@@ -35,3 +35,7 @@ auction_house-*.tar
 npm-debug.log
 /assets/node_modules/
 
+
+# Browser tests
+/e2e/node_modules/
+/e2e/test-results/

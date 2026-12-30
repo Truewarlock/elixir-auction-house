@@ -101,3 +101,6 @@
 [data-phx-session], [data-phx-teleported-src] { display: contents }
 
 /* This file is for your main application CSS */
+
+/* daisyUI's label color has too little contrast. */
+.label { color: color-mix(in oklab, var(--color-base-content) 80%, transparent); }

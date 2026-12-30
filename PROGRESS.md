@@ -7,7 +7,7 @@
 | 3. Processes and storage | Passed 2026-12-30 |
 | 4. Failure and recovery | Passed 2026-12-30 |
 | 5. Pages | Passed 2026-12-30 |
-| 6. Browser check | Not started |
+| 6. Browser check | Passed 2026-12-30 |
 | 7. Load | Not started |
 | 8. Delivery | Not started |
 
@@ -41,6 +41,12 @@ PostgreSQL's limit of 100 connections. Run at most three copies in parallel.
 tests, the forged events, and the search of the HTML sent to each user for other
 users' IDs and emails. The LiveView tests also passed 10 runs in a row, and the auction
 and recovery tests 5. Pages were checked by eye in Chromium at desktop width and 360 px.
+
+**Phase 6:** `npx playwright test` in `e2e/` exited 0 three times in a row, with 14 tests
+passed each time: seven tests, each in Chromium and Firefox. `mix verify` exited 0 with
+259 tests passed. Problems the browsers found, now fixed in the app: a click on "Bid" or
+"Publish" before the live connection was up got lost, and form labels had too little
+contrast.
 
 ## Decisions where the specification is silent
 
@@ -92,6 +98,11 @@ and recovery tests 5. Pages were checked by eye in Chromium at desktop width and
 - Login and confirmation links are left out of the request log, because their paths
   contain tokens. Emails and tokens are hidden when a user is printed in a crash report.
 - `money.ex` and `auctions/rate_limiter.ex` were added to the listed structure.
+- The bid, publish, cancel and crash buttons stay disabled until the page is connected.
+- The browser tests run the app in the development environment, because they need the
+  crash button and the mailbox. Their database, `auction_house_e2e`, is recreated for
+  each run. `DATABASE_NAME` selects the development database.
+- The lost connection is a small proxy that closes the browser's network connections.
 
 ## Deviations
 

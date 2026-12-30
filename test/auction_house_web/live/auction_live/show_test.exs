@@ -144,6 +144,20 @@ defmodule AuctionHouseWeb.AuctionLive.ShowTest do
     end
   end
 
+  test "buttons wait for the live connection, or a click would be lost" do
+    %{auction: auction, seller: seller} = live_auction()
+    [bidder] = scopes(1)
+
+    for {viewer, button} <- [{bidder, "#bidding fieldset"}, {seller, "#cancel"}] do
+      conn = get(browser(viewer), ~p"/auctions/#{auction.id}")
+      page = conn |> html_response(200) |> LazyHTML.from_document()
+      assert [_] = page |> LazyHTML.query(button <> "[disabled]") |> Enum.to_list()
+
+      {:ok, view, _html} = live(conn)
+      assert has_element?(view, button <> ":not([disabled])")
+    end
+  end
+
   test "an unknown outcome is checked with the same request, and stored once" do
     %{auction: auction} = live_auction()
     [bidder] = scopes(1)

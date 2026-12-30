@@ -5,7 +5,8 @@ config :auction_house, AuctionHouse.Repo,
   username: "postgres",
   password: "postgres",
   hostname: "localhost",
-  database: "auction_house_dev",
+  # The browser tests use their own database.
+  database: System.get_env("DATABASE_NAME", "auction_house_dev"),
   stacktrace: true,
   show_sensitive_data_on_connection_error: true,
   pool_size: 10
