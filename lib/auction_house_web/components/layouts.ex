@@ -27,6 +27,8 @@ defmodule AuctionHouseWeb.Layouts do
   """
   attr :flash, :map, required: true, doc: "the map of flash messages"
 
+  attr :wide, :boolean, default: false, doc: "whether the page uses the full width"
+
   attr :current_scope, :map,
     default: nil,
     doc: "the current [scope](https://phoenix.hexdocs.pm/scopes.html)"
@@ -35,38 +37,53 @@ defmodule AuctionHouseWeb.Layouts do
 
   def app(assigns) do
     ~H"""
-    <header class="navbar px-4 sm:px-6 lg:px-8">
-      <div class="flex-1">
-        <a href="/" class="flex-1 flex w-fit items-center gap-2">
-          <img src={~p"/images/logo.svg"} width="36" />
-          <span class="text-sm font-semibold">v{Application.spec(:phoenix, :vsn)}</span>
-        </a>
-      </div>
-      <div class="flex-none">
-        <ul class="flex px-1 space-x-4 items-center">
-          <li>
-            <a href="https://phoenixframework.org/" class="btn btn-ghost">Website</a>
-          </li>
-          <li>
-            <a href="https://github.com/phoenixframework/phoenix" class="btn btn-ghost">GitHub</a>
-          </li>
-          <li>
-            <.theme_toggle />
-          </li>
-          <li>
-            <a href="https://phoenix.hexdocs.pm/overview.html" class="btn btn-primary">
-              Get Started <span aria-hidden="true">&rarr;</span>
-            </a>
-          </li>
-        </ul>
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-base-100 focus:p-3"
+    >
+      Skip to content
+    </a>
+    <header class="border-b border-base-300 px-4 py-3 sm:px-6">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2">
+        <.link navigate={~p"/"} class="font-serif text-xl">Auction House</.link>
+        <nav aria-label="Main" class="grow">
+          <ul class="flex flex-wrap gap-x-4 gap-y-1">
+            <%= if @current_scope do %>
+              <li><.link navigate={~p"/me/bids"} class="link-hover">My bids</.link></li>
+              <li><.link navigate={~p"/me/auctions"} class="link-hover">My auctions</.link></li>
+            <% end %>
+            <li><.link href={~p"/help"} class="link-hover">Help</.link></li>
+          </ul>
+        </nav>
+        <nav aria-label="Account">
+          <ul class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <%= if @current_scope do %>
+              <li class="wrap-anywhere text-sm text-base-content/75">{@current_scope.user.email}</li>
+              <li><.link href={~p"/users/settings"} class="link-hover">Settings</.link></li>
+              <li>
+                <.link href={~p"/users/log-out"} method="delete" class="link-hover">Log out</.link>
+              </li>
+            <% else %>
+              <li><.link href={~p"/users/register"} class="link-hover">Register</.link></li>
+              <li><.link href={~p"/users/log-in"} class="link-hover">Log in</.link></li>
+            <% end %>
+          </ul>
+        </nav>
       </div>
     </header>
 
-    <main class="px-4 py-20 sm:px-6 lg:px-8">
-      <div class="mx-auto max-w-2xl space-y-4">
+    <main id="main" tabindex="-1" class="px-4 py-8 outline-none sm:px-6 sm:py-12">
+      <div class={["mx-auto space-y-6", if(@wide, do: "max-w-6xl", else: "max-w-2xl")]}>
         {render_slot(@inner_block)}
       </div>
     </main>
+
+    <footer class="border-t border-base-300 px-4 py-6 sm:px-6">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 text-sm">
+        <p>Demo: no real payments</p>
+        <.theme_toggle />
+      </div>
+    </footer>
 
     <.flash_group flash={@flash} />
     """
@@ -132,6 +149,8 @@ defmodule AuctionHouseWeb.Layouts do
       <div class="absolute w-1/3 h-full rounded-full border-1 border-base-200 bg-base-100 brightness-200 left-0 [[data-theme=light]_&]:left-1/3 [[data-theme=dark]_&]:left-2/3 [[data-theme-source=system]_&]:!left-0 transition-[left]" />
 
       <button
+        type="button"
+        aria-label="Use the system theme"
         class="flex p-2 cursor-pointer w-1/3"
         phx-click={JS.dispatch("phx:set-theme")}
         data-phx-theme="system"
@@ -140,6 +159,8 @@ defmodule AuctionHouseWeb.Layouts do
       </button>
 
       <button
+        type="button"
+        aria-label="Use the light theme"
         class="flex p-2 cursor-pointer w-1/3"
         phx-click={JS.dispatch("phx:set-theme")}
         data-phx-theme="light"
@@ -148,6 +169,8 @@ defmodule AuctionHouseWeb.Layouts do
       </button>
 
       <button
+        type="button"
+        aria-label="Use the dark theme"
         class="flex p-2 cursor-pointer w-1/3"
         phx-click={JS.dispatch("phx:set-theme")}
         data-phx-theme="dark"

@@ -6,6 +6,8 @@ defmodule AuctionHouse.Auctions.Auction do
   use Ecto.Schema
   import Ecto.Changeset
 
+  alias AuctionHouse.Money
+
   alias AuctionHouse.Accounts.User
   alias AuctionHouse.Auctions.Bid
 
@@ -53,17 +55,20 @@ defmodule AuctionHouse.Auctions.Auction do
     |> validate_required([:title, :start_price, :increment, :duration_seconds])
     |> validate_length(:title, min: 3, max: 100, count: :codepoints)
     |> validate_length(:description, max: 5_000, count: :codepoints)
-    |> validate_number(:start_price,
-      greater_than_or_equal_to: 100,
-      less_than_or_equal_to: @max_amount
-    )
-    |> validate_number(:increment,
-      greater_than_or_equal_to: 100,
-      less_than_or_equal_to: @max_amount
-    )
+    |> validate_price(:start_price)
+    |> validate_price(:increment)
     |> validate_number(:duration_seconds,
       greater_than_or_equal_to: 60,
-      less_than_or_equal_to: 604_800
+      less_than_or_equal_to: 604_800,
+      message: "must be between 1 minute and 7 days"
+    )
+  end
+
+  defp validate_price(changeset, field) do
+    validate_number(changeset, field,
+      greater_than_or_equal_to: 100,
+      less_than_or_equal_to: @max_amount,
+      message: "must be between #{Money.format(100)} and #{Money.format(@max_amount)}"
     )
   end
 

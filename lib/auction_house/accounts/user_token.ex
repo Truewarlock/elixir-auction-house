@@ -15,9 +15,9 @@ defmodule AuctionHouse.Accounts.UserToken do
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id
   schema "users_tokens" do
-    field :token, :binary
+    field :token, :binary, redact: true
     field :context, :string
-    field :sent_to, :string
+    field :sent_to, :string, redact: true
     field :authenticated_at, :utc_datetime
     belongs_to :user, AuctionHouse.Accounts.User
 

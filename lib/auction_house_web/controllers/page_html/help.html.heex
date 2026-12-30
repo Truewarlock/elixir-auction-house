@@ -1,0 +1,56 @@
+<Layouts.app flash={@flash} current_scope={@current_scope}>
+  <article class="max-w-prose space-y-6">
+    <h1 class="font-serif text-3xl">How bidding works</h1>
+    <section class="space-y-2">
+      <h2 class="text-lg font-medium">Placing a bid</h2>
+      <p>
+        The first bid must be at least the starting price. After that, each bid must be at
+        least the current price plus the minimum raise. You can always bid more. All amounts
+        are in euros, up to €1,000,000.
+      </p>
+      <p>
+        You can't bid on your own auction, or while you are already leading. An accepted bid
+        can't be withdrawn. You can make up to 5 bids per second.
+      </p>
+    </section>
+    <section class="space-y-2">
+      <h2 class="text-lg font-medium">When your bid counts</h2>
+      <p id="bid-time">
+        The time of a bid is when our server handles it, not when you clicked. If two people
+        bid at almost the same moment, the first bid to reach the auction counts. A bid sent
+        in the last second may arrive too late.
+      </p>
+      <p>
+        If the connection fails while you bid, the page says "Checking your bid" and finds out
+        whether it was accepted. It is never placed twice.
+      </p>
+    </section>
+    <section class="space-y-2">
+      <h2 class="text-lg font-medium">How an auction ends</h2>
+      <p>
+        If someone bids with less than 30 seconds left, the end moves to 30 seconds from then,
+        so everyone has time to respond. This can happen again and again. When the time runs
+        out, the highest bidder wins.
+      </p>
+      <p>
+        If something goes wrong on our side near the end, the auction also gets 30 more seconds.
+      </p>
+    </section>
+    <section class="space-y-2">
+      <h2 class="text-lg font-medium">Who can see what</h2>
+      <p>
+        Other people see you as "Bidder 1", "Bidder 2" and so on, in order of first bid. The
+        number of people watching is shown, but not who they are.
+      </p>
+    </section>
+    <section class="space-y-2">
+      <h2 class="text-lg font-medium">Selling</h2>
+      <p>
+        You can edit a draft until you publish it. A live auction can be cancelled only while
+        it has no bids. You can have up to 20 live auctions, each running for 1 minute to 7
+        days.
+      </p>
+    </section>
+    <p>This is a demo. No real money or items change hands.</p>
+  </article>
+</Layouts.app>

@@ -12,6 +12,8 @@ defmodule AuctionHouse.Application do
       AuctionHouse.Repo,
       {DNSCluster, query: Application.get_env(:auction_house, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: AuctionHouse.PubSub},
+      AuctionHouseWeb.Presence,
+      AuctionHouse.Auctions.RateLimiter,
       AuctionHouse.Auctions.Registry,
       {DynamicSupervisor, name: AuctionHouse.Auctions.DynamicSupervisor}
     ]

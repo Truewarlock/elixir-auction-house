@@ -41,7 +41,10 @@ defmodule AuctionHouseWeb.Endpoint do
     cookie_key: "request_logger"
 
   plug Plug.RequestId
-  plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
+
+  plug Plug.Telemetry,
+    event_prefix: [:phoenix, :endpoint],
+    log: {__MODULE__, :request_log_level, []}
 
   plug Plug.Parsers,
     parsers: [:urlencoded, :multipart, :json],
@@ -52,4 +55,13 @@ defmodule AuctionHouseWeb.Endpoint do
   plug Plug.Head
   plug Plug.Session, @session_options
   plug AuctionHouseWeb.Router
+
+  @doc false
+  # The paths of login and confirmation links contain secret tokens.
+  def request_log_level(%{path_info: ["users", "log-in", _token]}), do: false
+
+  def request_log_level(%{path_info: ["users", "settings", "confirm-email", _token]}),
+    do: false
+
+  def request_log_level(_conn), do: :info
 end

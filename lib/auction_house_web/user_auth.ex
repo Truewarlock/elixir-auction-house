@@ -270,6 +270,15 @@ defmodule AuctionHouseWeb.UserAuth do
   def signed_in_path(_), do: ~p"/"
 
   @doc """
+  Gives each session a random ID, by which viewers who are not logged in are counted.
+  """
+  def put_guest_id(conn, _opts) do
+    if get_session(conn, :guest_id),
+      do: conn,
+      else: put_session(conn, :guest_id, Ecto.UUID.generate())
+  end
+
+  @doc """
   Plug for routes that require the user to be authenticated.
   """
   def require_authenticated_user(conn, _opts) do

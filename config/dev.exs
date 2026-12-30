@@ -55,6 +55,9 @@ config :auction_house, AuctionHouseWeb.Endpoint,
 # Enable dev routes for dashboard and mailbox
 config :auction_house, dev_routes: true
 
+# Compile the "Crash this auction" button into the auction page
+config :auction_house, crash_button: true
+
 # Do not include metadata nor timestamps in development logs
 config :logger, :default_formatter, format: "[$level] $message\n"
 

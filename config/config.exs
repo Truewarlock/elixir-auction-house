@@ -76,6 +76,9 @@ config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [:request_id]
 
+# Never log these parameters, wherever they appear
+config :phoenix, :filter_parameters, ["password", "token", "email"]
+
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
 

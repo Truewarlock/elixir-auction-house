@@ -8,15 +8,104 @@ defmodule AuctionHouse.Auctions do
   require Logger
 
   alias AuctionHouse.Accounts.{Scope, User}
-  alias AuctionHouse.Auctions.{Auction, AuctionSupervisor, Bid, Events, Rules, Server, Store}
+
+  alias AuctionHouse.Auctions.{
+    Auction,
+    AuctionSupervisor,
+    Bid,
+    Events,
+    RateLimiter,
+    Rules,
+    Server,
+    Store
+  }
+
   alias AuctionHouse.Clock
 
   @database_errors [DBConnection.ConnectionError, Postgrex.Error]
 
+  @per_page 24
+  @shown_bids 20
+  @max_live_auctions 20
+
   @type error :: {:error, Rules.bid_error() | atom()}
 
-  defdelegate subscribe(auction_id), to: Events
+  defdelegate minimum_bid(auction), to: Rules
+  defdelegate standing(auction, user_id), to: Rules
   defdelegate subscribe_list(), to: Events
+
+  @doc "Subscribes to an auction. Do this before loading it, or an update may be missed."
+  def subscribe(auction_id) do
+    with {:ok, auction_id} <- cast_id(auction_id, :not_found), do: Events.subscribe(auction_id)
+  end
+
+  @doc "A page of live auctions, ending soonest first."
+  def list_live_auctions(page), do: Store.list_live(page, @per_page)
+
+  @doc "The user's own auctions, newest first."
+  def list_my_auctions(%Scope{user: %User{id: user_id}}), do: Store.list_by_seller(user_id)
+
+  @doc """
+  The auctions the user has bid on, with their highest bid and standing: live ones
+  first, ending soonest first, then closed ones, latest first.
+  """
+  def list_my_bids(%Scope{user: %User{id: user_id}}) do
+    {live, closed} =
+      user_id
+      |> Store.list_by_bidder()
+      |> Enum.map(fn {auction, amount} ->
+        %{auction: auction, amount: amount, standing: Rules.standing(auction, user_id)}
+      end)
+      |> Enum.split_with(&(&1.auction.status == :live))
+
+    Enum.reverse(live) ++ closed
+  end
+
+  @doc """
+  Loads what the auction page shows: the auction, its newest bids and all bidder IDs
+  in order of first bid. Unpublished auctions are only found by their seller.
+
+  The IDs are for numbering bidders and must never be sent to the browser.
+  """
+  @spec get_auction_page(Scope.t() | nil, String.t()) ::
+          {:ok, %{auction: Auction.t(), bids: [Bid.t()], bidder_ids: [Ecto.UUID.t()]}}
+          | {:error, :not_found}
+  def get_auction_page(scope, auction_id) do
+    with {:ok, auction_id} <- cast_id(auction_id, :not_found),
+         %Auction{} = auction <- Store.get_auction(auction_id),
+         true <- published?(auction) or seller?(scope, auction) do
+      {:ok,
+       %{
+         auction: auction,
+         bids: Store.list_bids(auction, @shown_bids),
+         bidder_ids: Store.list_bidder_ids(auction)
+       }}
+    else
+      _not_visible -> {:error, :not_found}
+    end
+  end
+
+  @doc "Loads the user's own draft for editing."
+  @spec get_draft(Scope.t(), String.t()) :: {:ok, Auction.t()} | {:error, :not_found | :not_draft}
+  def get_draft(scope, auction_id) do
+    with {:ok, %{auction: auction}} <- get_auction_page(scope, auction_id) do
+      cond do
+        not seller?(scope, auction) -> {:error, :not_found}
+        auction.status != :draft -> {:error, :not_draft}
+        true -> {:ok, auction}
+      end
+    end
+  end
+
+  # Only published auctions have an end, including those cancelled later.
+  defp published?(auction), do: auction.ends_at != nil
+
+  @doc "Whether the scope's user is the seller."
+  def seller?(%Scope{user: %User{id: user_id}}, %{seller_id: user_id}), do: true
+  def seller?(_scope, _auction), do: false
+
+  @doc "A changeset for showing and checking the auction form."
+  def change_auction(auction \\ %Auction{}, attrs), do: Auction.draft_changeset(auction, attrs)
 
   @spec create_auction(Scope.t(), map()) :: {:ok, Auction.t()} | {:error, Ecto.Changeset.t()}
   def create_auction(%Scope{user: %User{id: user_id}}, attrs),
@@ -29,11 +118,12 @@ defmodule AuctionHouse.Auctions do
          do: Store.update_draft(auction_id, user_id, attrs)
   end
 
+  @doc "Publishes a draft. A user can have up to 20 live auctions."
   @spec publish_auction(Scope.t(), String.t()) :: {:ok, Auction.t()} | error()
   def publish_auction(%Scope{user: %User{id: user_id}}, auction_id) do
     with {:ok, auction_id} <- cast_id(auction_id, :not_found),
          {:ok, auction} <-
-           Store.transition(auction_id, &Rules.publish(&1, user_id, Clock.now())) do
+           Store.publish(auction_id, user_id, @max_live_auctions, Clock.now()) do
       # If this fails, the reconciler starts the process.
       _ = AuctionSupervisor.start(auction_id)
       Events.announce(auction, :published)
@@ -72,6 +162,8 @@ defmodule AuctionHouse.Auctions do
   `request_id` is a UUID identifying this attempt. After `:unknown_outcome` or
   `:temporarily_unavailable`, retry with the same one: a stored bid is returned
   instead of being placed twice. A new attempt needs a new one.
+
+  `:rate_limited` says nothing about earlier attempts with the same `request_id`.
   """
   @spec place_bid(Scope.t(), String.t(), term(), String.t()) :: {:ok, Bid.t()} | error()
   def place_bid(%Scope{user: %User{id: user_id}}, auction_id, amount, request_id) do
@@ -79,9 +171,24 @@ defmodule AuctionHouse.Auctions do
          {:ok, request_id} <- cast_id(request_id, :invalid_request) do
       started = System.monotonic_time()
       attempt = %{bidder_id: user_id, amount: amount, request_id: request_id}
-      result = submit(auction_id, attempt)
+
+      result =
+        if RateLimiter.allow?(user_id, Clock.now()),
+          do: submit(auction_id, attempt),
+          else: {:error, :rate_limited}
+
       log_bid(auction_id, result, System.monotonic_time() - started)
       result
+    end
+  end
+
+  # For the "Crash this auction" button. Does not exist outside development.
+  if Application.compile_env(:auction_house, :crash_button, false) do
+    @doc "Kills the auction's process."
+    def crash_auction(auction_id) do
+      pid = Server.whereis(auction_id)
+      if pid, do: Process.exit(pid, :kill)
+      :ok
     end
   end
 

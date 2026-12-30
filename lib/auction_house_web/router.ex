@@ -16,22 +16,14 @@ defmodule AuctionHouseWeb.Router do
     }
 
     plug :fetch_current_scope_for_user
-  end
-
-  pipeline :api do
-    plug :accepts, ["json"]
+    plug :put_guest_id
   end
 
   scope "/", AuctionHouseWeb do
     pipe_through :browser
 
-    get "/", PageController, :home
+    get "/help", PageController, :help
   end
-
-  # Other scopes may use custom stacks.
-  # scope "/api", AuctionHouseWeb do
-  #   pipe_through :api
-  # end
 
   # Enable LiveDashboard and Swoosh mailbox preview in development
   if Application.compile_env(:auction_house, :dev_routes) do
@@ -65,6 +57,10 @@ defmodule AuctionHouseWeb.Router do
 
     live_session :require_authenticated_user,
       on_mount: [{AuctionHouseWeb.UserAuth, :require_authenticated}] do
+      live "/auctions/new", AuctionLive.Form, :new
+      live "/auctions/:id/edit", AuctionLive.Form, :edit
+      live "/me/auctions", MeLive.Auctions
+      live "/me/bids", MeLive.Bids
       live "/users/settings", UserLive.Settings, :edit
       live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email
     end
@@ -77,6 +73,8 @@ defmodule AuctionHouseWeb.Router do
 
     live_session :current_user,
       on_mount: [{AuctionHouseWeb.UserAuth, :mount_current_scope}] do
+      live "/", AuctionLive.Index
+      live "/auctions/:id", AuctionLive.Show
       live "/users/register", UserLive.Registration, :new
       live "/users/log-in", UserLive.Login, :new
       live "/users/log-in/:token", UserLive.Confirmation, :new

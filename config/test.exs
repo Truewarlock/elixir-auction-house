@@ -27,7 +27,9 @@ config :auction_house, AuctionHouseWeb.Endpoint,
 config :auction_house,
   clock: AuctionHouse.TestClock,
   start_reconciler: false,
-  kill_points: true
+  kill_points: true,
+  # Tests of the limit set it themselves
+  bids_per_second: :infinity
 
 # In test we don't send emails
 config :auction_house, AuctionHouse.Mailer, adapter: Swoosh.Adapters.Test

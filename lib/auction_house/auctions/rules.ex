@@ -137,6 +137,13 @@ defmodule AuctionHouse.Auctions.Rules do
   def result(%{status: :closed, leader_id: leader_id}), do: {:won, leader_id}
   def result(_auction), do: :not_closed
 
+  @doc "How the auction stands for someone who has bid on it."
+  @spec standing(auction(), Ecto.UUID.t()) :: :leading | :outbid | :won | :lost
+  def standing(%{status: :closed, leader_id: user_id}, user_id), do: :won
+  def standing(%{status: :closed}, _user_id), do: :lost
+  def standing(%{leader_id: user_id}, user_id), do: :leading
+  def standing(_auction, _user_id), do: :outbid
+
   # With less than 30 seconds left, the end moves to 30 seconds from now.
   defp extend(ends_at, now) do
     earliest_end = DateTime.add(now, @extension_seconds, :second)

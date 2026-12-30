@@ -6,7 +6,7 @@
 | 2. Rules | Passed 2026-12-30 |
 | 3. Processes and storage | Passed 2026-12-30 |
 | 4. Failure and recovery | Passed 2026-12-30 |
-| 5. Pages | Not started |
+| 5. Pages | Passed 2026-12-30 |
 | 6. Browser check | Not started |
 | 7. Load | Not started |
 | 8. Delivery | Not started |
@@ -36,6 +36,11 @@ error handling each failed the tests.
 
 The outage test failed when six suites ran at once, because together they exceeded
 PostgreSQL's limit of 100 connections. Run at most three copies in parallel.
+
+**Phase 5:** `mix verify` exited 0 with 258 tests passed. They include the two-user
+tests, the forged events, and the search of the HTML sent to each user for other
+users' IDs and emails. The LiveView tests also passed 10 runs in a row, and the auction
+and recovery tests 5. Pages were checked by eye in Chromium at desktop width and 360 px.
 
 ## Decisions where the specification is silent
 
@@ -74,6 +79,19 @@ PostgreSQL's limit of 100 connections. Run at most three copies in parallel.
   viewers with an old price, or an auction that never appears closed.
 - The outage test makes PostgreSQL refuse connections to the test database and drops
   the existing ones. The test user must be a superuser, as the default one is.
+- The bid limit counts attempts per second of the clock, so up to 10 can fall within one
+  second that spans two of them. It is off in tests, except in the test of the limit.
+- The LiveView creates the `request_id`, because it is the client of `Auctions`. While
+  the outcome is unknown it asks again every 500 ms.
+- Publishing locks the seller's user row, so simultaneous publications can't pass the
+  limit of 20 live auctions.
+- Auctions that were never published, and unknown IDs, give everyone else a 404.
+- The page never names the seller. A closed auction shows its price, not who won it.
+- Bid times are shown in UTC.
+- "My auctions" and "My bids" are not paged.
+- Login and confirmation links are left out of the request log, because their paths
+  contain tokens. Emails and tokens are hidden when a user is printed in a crash report.
+- `money.ex` and `auctions/rate_limiter.ex` were added to the listed structure.
 
 ## Deviations
 

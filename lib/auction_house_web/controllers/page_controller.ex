@@ -1,7 +1,5 @@
 defmodule AuctionHouseWeb.PageController do
   use AuctionHouseWeb, :controller
 
-  def home(conn, _params) do
-    render(conn, :home)
-  end
+  def help(conn, _params), do: render(conn, :help, page_title: "How bidding works")
 end

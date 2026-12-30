@@ -8,6 +8,7 @@ defmodule AuctionHouse.Auctions.Store do
 
   import Ecto.Query
 
+  alias AuctionHouse.Accounts.User
   alias AuctionHouse.Auctions.{Auction, Bid, Rules}
   alias AuctionHouse.Clock
   alias AuctionHouse.Repo
@@ -20,6 +21,68 @@ defmodule AuctionHouse.Auctions.Store do
 
   def get_bid(auction_id, bidder_id, request_id) do
     Repo.get_by(Bid, auction_id: auction_id, bidder_id: bidder_id, request_id: request_id)
+  end
+
+  @doc "One page of live auctions, ending soonest first. Page numbers start at 1."
+  def list_live(page, per_page) do
+    live = from a in Auction, where: a.status == :live
+    pages = max(ceil(Repo.aggregate(live, :count) / per_page), 1)
+    page = page |> max(1) |> min(pages)
+
+    auctions =
+      Repo.all(
+        from a in live,
+          order_by: [a.ends_at, a.id],
+          limit: ^per_page,
+          offset: ^((page - 1) * per_page)
+      )
+
+    %{auctions: auctions, page: page, pages: pages}
+  end
+
+  def list_by_seller(seller_id) do
+    Repo.all(from a in Auction, where: a.seller_id == ^seller_id, order_by: [desc: a.inserted_at])
+  end
+
+  @doc "Auctions the user has bid on, each with the user's highest bid."
+  def list_by_bidder(bidder_id) do
+    highest =
+      from b in Bid,
+        where: b.bidder_id == ^bidder_id,
+        group_by: b.auction_id,
+        select: %{auction_id: b.auction_id, amount: max(b.amount)}
+
+    Repo.all(
+      from a in Auction,
+        join: b in subquery(highest),
+        on: b.auction_id == a.id,
+        order_by: [desc: a.ends_at],
+        select: {a, b.amount}
+    )
+  end
+
+  @doc """
+  The newest bids of a loaded auction. Bids made since it was loaded are left out,
+  because their updates are still to come.
+  """
+  def list_bids(auction, limit) do
+    Repo.all(
+      from b in Bid,
+        where: b.auction_id == ^auction.id and b.auction_version <= ^auction.version,
+        order_by: [desc: b.auction_version],
+        limit: ^limit
+    )
+  end
+
+  @doc "The auction's bidders in order of their first bid."
+  def list_bidder_ids(auction) do
+    Repo.all(
+      from b in Bid,
+        where: b.auction_id == ^auction.id and b.auction_version <= ^auction.version,
+        group_by: b.bidder_id,
+        order_by: min(b.auction_version),
+        select: b.bidder_id
+    )
   end
 
   def insert_draft(seller_id, attrs) do
@@ -47,6 +110,32 @@ defmodule AuctionHouse.Auctions.Store do
         {:ok, struct!(auction, changes)}
       end
     end)
+  end
+
+  @doc """
+  Publishes a draft, unless the seller already has `max_live` live auctions.
+
+  Locking the seller makes simultaneous publications wait for each other. The lock
+  still allows bids, which only refer to the user.
+  """
+  def publish(id, seller_id, max_live, now) do
+    Repo.transact(fn ->
+      Repo.one!(
+        from u in User, where: u.id == ^seller_id, select: u.id, lock: "FOR NO KEY UPDATE"
+      )
+
+      with {:ok, auction} <- lock(id),
+           {:ok, changes} <- Rules.publish(auction, seller_id, now),
+           :ok <- check_live_count(seller_id, max_live) do
+        write(id, changes)
+        {:ok, struct!(auction, changes)}
+      end
+    end)
+  end
+
+  defp check_live_count(seller_id, max_live) do
+    live = from a in Auction, where: a.seller_id == ^seller_id and a.status == :live
+    if Repo.aggregate(live, :count) < max_live, do: :ok, else: {:error, :too_many_live}
   end
 
   @doc """

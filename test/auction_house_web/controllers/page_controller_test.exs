@@ -1,9 +1,10 @@
 defmodule AuctionHouseWeb.PageControllerTest do
   use AuctionHouseWeb.ConnCase
 
-  test "GET /", %{conn: conn} do
-    conn = get(conn, ~p"/")
-    assert html_response(conn, 200) =~ "Peace of mind from prototype to production"
+  test "GET /help explains the bid time", %{conn: conn} do
+    html = conn |> get(~p"/help") |> html_response(200)
+    assert html =~ "when our server handles it, not when you clicked"
+    assert html =~ "Demo: no real payments"
   end
 
   test "the content security policy forbids inline scripts", %{conn: conn} do
