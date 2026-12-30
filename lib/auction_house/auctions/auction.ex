@@ -9,6 +9,8 @@ defmodule AuctionHouse.Auctions.Auction do
   alias AuctionHouse.Accounts.User
   alias AuctionHouse.Auctions.Bid
 
+  @type t :: %__MODULE__{}
+
   @max_amount 100_000_000
 
   @primary_key {:id, :binary_id, autogenerate: true}
