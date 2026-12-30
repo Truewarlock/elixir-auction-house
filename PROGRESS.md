@@ -5,7 +5,7 @@
 | 1. Project, accounts and schema | Passed 2026-12-30 |
 | 2. Rules | Passed 2026-12-30 |
 | 3. Processes and storage | Passed 2026-12-30 |
-| 4. Failure and recovery | Not started |
+| 4. Failure and recovery | Passed 2026-12-30 |
 | 5. Pages | Not started |
 | 6. Browser check | Not started |
 | 7. Load | Not started |
@@ -26,6 +26,16 @@ all 31 runs (the first plus 30 repeats) passed with 91 tests each. `mix verify` 
 with 204 tests passed. As an extra check, isolated copies without the row lock, version
 check, timer reference, or either repeated-request check each failed the tests. The row
 lock first slipped through, so it now has a deterministic test.
+
+**Phase 4:** `mix test test/auction_house/recovery --repeat-until-failure 20` exited 0;
+all 21 runs passed with 11 tests each. `mix verify` exited 0 with 215 tests passed. The
+Phase 3 gate was repeated after the server changed: 31 of 31 runs passed. The kill hook
+is absent from the development build of `Auctions.Server`. As an extra check, isolated
+copies without the announcement after loading, the recovery grace, or the reconciler's
+error handling each failed the tests.
+
+The outage test failed when six suites ran at once, because together they exceeded
+PostgreSQL's limit of 100 connections. Run at most three copies in parallel.
 
 ## Decisions where the specification is silent
 
@@ -59,6 +69,11 @@ lock first slipped through, so it now has a deterministic test.
 - Tests with auction processes use an ordinary connection pool and real commits, then
   empty the tables.
 - The limits of 5 bids per second and 20 live auctions come with section 10 in Phase 5.
+- A process announces the committed state when it loads (`:loaded`), also for an auction
+  that is no longer live. Otherwise a crash between commit and broadcast would leave
+  viewers with an old price, or an auction that never appears closed.
+- The outage test makes PostgreSQL refuse connections to the test database and drops
+  the existing ones. The test user must be a superuser, as the default one is.
 
 ## Deviations
 

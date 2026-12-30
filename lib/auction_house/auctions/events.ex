@@ -4,7 +4,10 @@ defmodule AuctionHouse.Auctions.Events do
 
     * `auction:<id>` receives `{:auction_updated, snapshot}` after every change.
     * `auctions` receives `{:auction_listed, event, snapshot}`, where `event` is
-      `:published`, `:price_changed`, `:closed` or `:cancelled`.
+      `:published`, `:price_changed`, `:closed`, `:cancelled` or `:loaded`.
+
+  `:loaded` repeats the committed state when a process starts, because the previous
+  one may have died between a commit and its announcement.
 
   `newest_bid` is `nil` when the change was not a bid.
   """
@@ -23,12 +26,7 @@ defmodule AuctionHouse.Auctions.Events do
   def announce(auction, event, newest_bid \\ nil) do
     snapshot = snapshot(auction, newest_bid)
     _ = PubSub.broadcast(@pubsub, topic(auction.id), {:auction_updated, snapshot})
-
-    # An extended end alone is not news for the list page.
-    if event != :extended do
-      _ = PubSub.broadcast(@pubsub, "auctions", {:auction_listed, event, snapshot})
-    end
-
+    _ = PubSub.broadcast(@pubsub, "auctions", {:auction_listed, event, snapshot})
     :ok
   end
 

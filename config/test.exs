@@ -24,7 +24,10 @@ config :auction_house, AuctionHouseWeb.Endpoint,
   server: false
 
 # Tests move the clock and start the reconciler themselves
-config :auction_house, clock: AuctionHouse.TestClock, start_reconciler: false
+config :auction_house,
+  clock: AuctionHouse.TestClock,
+  start_reconciler: false,
+  kill_points: true
 
 # In test we don't send emails
 config :auction_house, AuctionHouse.Mailer, adapter: Swoosh.Adapters.Test

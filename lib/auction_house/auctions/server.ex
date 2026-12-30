@@ -26,6 +26,14 @@ defmodule AuctionHouse.Auctions.Server do
     :version
   ]
 
+  # Lets recovery tests kill the process at exact points. Elsewhere these calls
+  # compile to nothing.
+  if Application.compile_env(:auction_house, :kill_points, false) do
+    defp kill_point(point, state), do: AuctionHouse.KillPoints.reach(point, state.auction.id)
+  else
+    defmacrop kill_point(_point, _state), do: :ok
+  end
+
   def start_link(auction_id) do
     GenServer.start_link(__MODULE__, auction_id, name: Registry.via(:server, auction_id))
   end
@@ -48,8 +56,12 @@ defmodule AuctionHouse.Auctions.Server do
   @impl true
   def handle_continue({:load, auction_id}, state) do
     case Store.get_auction(auction_id) do
-      %{status: :live} = auction -> recover(%{state | auction: Map.take(auction, @fields)})
-      _not_live -> {:stop, :normal, state}
+      %{status: :live} = auction ->
+        recover(%{state | auction: Map.take(auction, @fields)})
+
+      auction ->
+        if auction, do: Events.announce(auction, :loaded)
+        {:stop, :normal, state}
     end
   end
 
@@ -80,6 +92,7 @@ defmodule AuctionHouse.Auctions.Server do
   def handle_info({:end_timer, ref}, %{timer_ref: ref} = state) do
     with {:ok, changes} <- Rules.close(state.auction, state.clock.now()),
          :ok <- Store.save(state.auction, changes) do
+      kill_point(:after_commit, state)
       state = apply_changes(state, changes)
       Events.announce(state.auction, :closed)
       {:stop, :normal, state}
@@ -95,13 +108,14 @@ defmodule AuctionHouse.Auctions.Server do
   defp recover(state) do
     case Rules.recover(state.auction, state.clock.now()) do
       :unchanged ->
+        Events.announce(state.auction, :loaded)
         {:noreply, start_timer(state)}
 
       {:ok, changes} ->
         case Store.save(state.auction, changes) do
           :ok ->
             state = apply_changes(state, changes)
-            Events.announce(state.auction, :extended)
+            Events.announce(state.auction, :loaded)
             {:noreply, state}
 
           {:error, :stale} ->
@@ -111,10 +125,14 @@ defmodule AuctionHouse.Auctions.Server do
   end
 
   defp save_bid(state, attempt, changes, now) do
+    kill_point(:before_transaction, state)
+
     case Store.save_bid(state.auction, attempt, changes, now) do
       {:ok, bid} ->
+        kill_point(:after_commit, state)
         state = apply_changes(state, changes)
         Events.announce(state.auction, :price_changed, bid)
+        kill_point(:after_broadcast, state)
         {:reply, {:ok, bid}, state}
 
       {:duplicate, bid} ->

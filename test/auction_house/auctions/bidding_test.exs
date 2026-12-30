@@ -123,27 +123,6 @@ defmodule AuctionHouse.Auctions.BiddingTest do
     end
   end
 
-  # Bids the minimum, then the minimum named in each rejection.
-  defp bid_repeatedly(_scope, _auction, _amount, 0), do: []
-
-  defp bid_repeatedly(scope, auction, amount, tries) do
-    result = bid_until_known(scope, auction, amount)
-
-    case result do
-      {:error, {:too_low, minimum}} ->
-        [result | bid_repeatedly(scope, auction, minimum, tries - 1)]
-
-      {:ok, bid} ->
-        [result | bid_repeatedly(scope, auction, bid.amount + 100, tries - 1)]
-
-      {:error, :already_leading} ->
-        [result | bid_repeatedly(scope, auction, amount, tries - 1)]
-
-      {:error, :auction_ended} ->
-        [result]
-    end
-  end
-
   describe "repeating a request_id" do
     setup do
       %{auction: auction} = live_auction()

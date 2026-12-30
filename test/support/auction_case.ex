@@ -38,7 +38,16 @@ defmodule AuctionHouse.AuctionCase do
 
   setup_all do
     config = Application.fetch_env!(:auction_house, Repo)
-    restart_repo(Keyword.merge(config, pool: DBConnection.ConnectionPool, pool_size: 20))
+
+    restart_repo(
+      Keyword.merge(config,
+        pool: DBConnection.ConnectionPool,
+        pool_size: 20,
+        # Reconnects quickly after the simulated outage.
+        backoff_min: 50,
+        backoff_max: 200
+      )
+    )
 
     on_exit(fn ->
       restart_repo(config)
@@ -107,15 +116,61 @@ defmodule AuctionHouse.AuctionCase do
   def bid(scope, auction, amount, request_id \\ Ecto.UUID.generate()),
     do: Auctions.place_bid(scope, auction.id, amount, request_id)
 
-  @doc "Retries an unknown outcome with the same request, as clients should."
-  def bid_until_known(scope, auction, amount, request_id \\ Ecto.UUID.generate(), tries \\ 10)
-      when tries > 0 do
-    case bid(scope, auction, amount, request_id) do
-      {:error, reason} when reason in [:unknown_outcome, :temporarily_unavailable] ->
-        bid_until_known(scope, auction, amount, request_id, tries - 1)
+  @doc """
+  Retries an unknown outcome with the same request, as clients should, for up to 15
+  seconds.
+  """
+  def bid_until_known(scope, auction, amount, request_id \\ Ecto.UUID.generate()) do
+    wait_until(fn ->
+      case bid(scope, auction, amount, request_id) do
+        {:error, reason} when reason in [:unknown_outcome, :temporarily_unavailable] -> nil
+        result -> result
+      end
+    end)
+  end
 
+  @doc """
+  Bids up to `tries` times: first `amount`, then the minimum named in a rejection or
+  the next minimum after a success. Returns all results.
+  """
+  def bid_repeatedly(_scope, _auction, _amount, 0), do: []
+
+  def bid_repeatedly(scope, auction, amount, tries) do
+    result = bid_until_known(scope, auction, amount)
+
+    case result do
+      {:error, {:too_low, minimum}} ->
+        [result | bid_repeatedly(scope, auction, minimum, tries - 1)]
+
+      {:ok, bid} ->
+        [result | bid_repeatedly(scope, auction, bid.amount + 100, tries - 1)]
+
+      {:error, :already_leading} ->
+        [result | bid_repeatedly(scope, auction, amount, tries - 1)]
+
+      {:error, :auction_ended} ->
+        [result]
+    end
+  end
+
+  @doc "Repeats `fun` until it returns a truthy value, and returns that. Fails after `limit` ms."
+  def wait_until(fun, limit \\ 15_000) do
+    poll(fun, System.monotonic_time(:millisecond) + limit)
+  end
+
+  defp poll(fun, deadline) do
+    result = fun.()
+
+    cond do
       result ->
         result
+
+      System.monotonic_time(:millisecond) > deadline ->
+        flunk("the condition was not met in time")
+
+      true ->
+        Process.sleep(5)
+        poll(fun, deadline)
     end
   end
 
@@ -129,7 +184,7 @@ defmodule AuctionHouse.AuctionCase do
       end
 
     Enum.each(tasks, &send(&1.pid, :go))
-    Task.await_many(tasks, 30_000)
+    Task.await_many(tasks, 45_000)
   end
 
   @doc "The auction process, once it has loaded."
