@@ -12,16 +12,22 @@ defmodule AuctionHouse.Application do
       AuctionHouse.Repo,
       {DNSCluster, query: Application.get_env(:auction_house, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: AuctionHouse.PubSub},
-      # Start a worker by calling: AuctionHouse.Worker.start_link(arg)
-      # {AuctionHouse.Worker, arg},
-      # Start to serve requests, typically the last entry
-      AuctionHouseWeb.Endpoint
+      AuctionHouse.Auctions.Registry,
+      {DynamicSupervisor, name: AuctionHouse.Auctions.DynamicSupervisor}
     ]
 
     # See https://elixir.hexdocs.pm/Supervisor.html
     # for other strategies and supported options
     opts = [strategy: :one_for_one, name: AuctionHouse.Supervisor]
-    Supervisor.start_link(children, opts)
+    # The endpoint comes last, so that requests find everything else running.
+    Supervisor.start_link(children ++ reconciler() ++ [AuctionHouseWeb.Endpoint], opts)
+  end
+
+  # Tests start the reconciler only where they need it.
+  defp reconciler do
+    if Application.get_env(:auction_house, :start_reconciler, true),
+      do: [AuctionHouse.Auctions.Reconciler],
+      else: []
   end
 
   # Tell Phoenix to update the endpoint configuration

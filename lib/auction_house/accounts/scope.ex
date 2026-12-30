@@ -18,6 +18,8 @@ defmodule AuctionHouse.Accounts.Scope do
 
   alias AuctionHouse.Accounts.User
 
+  @type t :: %__MODULE__{}
+
   defstruct user: nil
 
   @doc """

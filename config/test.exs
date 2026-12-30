@@ -23,6 +23,9 @@ config :auction_house, AuctionHouseWeb.Endpoint,
   secret_key_base: "AfIt2jZM/Ydq4zDumVU9zpwjaNHzRPLOtfE2d7YuOSxn2h4L2yDHRjnG9qoYfs6W",
   server: false
 
+# Tests move the clock and start the reconciler themselves
+config :auction_house, clock: AuctionHouse.TestClock, start_reconciler: false
+
 # In test we don't send emails
 config :auction_house, AuctionHouse.Mailer, adapter: Swoosh.Adapters.Test
 

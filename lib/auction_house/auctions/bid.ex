@@ -8,6 +8,8 @@ defmodule AuctionHouse.Auctions.Bid do
   alias AuctionHouse.Accounts.User
   alias AuctionHouse.Auctions.Auction
 
+  @type t :: %__MODULE__{}
+
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id
   schema "bids" do

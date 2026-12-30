@@ -4,7 +4,7 @@
 |---|---|
 | 1. Project, accounts and schema | Passed 2026-12-30 |
 | 2. Rules | Passed 2026-12-30 |
-| 3. Processes and storage | Not started |
+| 3. Processes and storage | Passed 2026-12-30 |
 | 4. Failure and recovery | Not started |
 | 5. Pages | Not started |
 | 6. Browser check | Not started |
@@ -20,6 +20,12 @@ PostgreSQL 17.12, Windows 10.
 **Phase 2:** `mix verify` exited 0 with 173 tests passed, including the property test
 over 1,000 random bid sequences, which checks invariants 1 to 4 after every step. As
 an extra check, eight deliberately broken copies of `Rules` each failed the tests.
+
+**Phase 3:** `mix test test/auction_house/auctions --repeat-until-failure 30` exited 0;
+all 31 runs (the first plus 30 repeats) passed with 91 tests each. `mix verify` exited 0
+with 204 tests passed. As an extra check, isolated copies without the row lock, version
+check, timer reference, or either repeated-request check each failed the tests. The row
+lock first slipped through, so it now has a deterministic test.
 
 ## Decisions where the specification is silent
 
@@ -41,6 +47,18 @@ an extra check, eight deliberately broken copies of `Rules` each failed the test
   further bid is possible and the leader wins at the end.
 - A live auction can only be cancelled before `ends_at`. Seller actions check
   ownership first: `:not_seller`, then `:not_draft`, `:auction_ended` or `:has_bids`.
+- Rejected bids are answered from the process state. The caller then looks up the
+  `request_id`, so check 1 still wins, without queueing reads in the auction process.
+- After `:stale`, nothing was saved, so `place_bid` waits for the reloaded process and
+  tries once more. A bid still queued when its auction closes gets `:unknown_outcome`;
+  the retry then returns `:auction_ended`.
+- Malformed IDs return `:not_found` (auction) or `:invalid_request` (request).
+- `newest_bid` in a snapshot is null when the change was not a bid.
+- `auctions/events.ex` (topics and snapshots) and `auctions/registry.ex` (names) were
+  added to the listed structure.
+- Tests with auction processes use an ordinary connection pool and real commits, then
+  empty the tables.
+- The limits of 5 bids per second and 20 live auctions come with section 10 in Phase 5.
 
 ## Deviations
 
