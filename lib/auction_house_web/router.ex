@@ -20,6 +20,10 @@ defmodule AuctionHouseWeb.Router do
   end
 
   scope "/", AuctionHouseWeb do
+    get "/health", HealthController, :show
+  end
+
+  scope "/", AuctionHouseWeb do
     pipe_through :browser
 
     get "/help", PageController, :help

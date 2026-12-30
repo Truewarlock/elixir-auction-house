@@ -95,6 +95,7 @@ defmodule AuctionHouse.MixProject do
       "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
       "assets.build": ["compile", "tailwind auction_house", "esbuild auction_house"],
       "assets.deploy": [
+        "compile",
         "tailwind auction_house --minify",
         "esbuild auction_house --minify",
         "phx.digest"

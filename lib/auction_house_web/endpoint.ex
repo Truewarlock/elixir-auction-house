@@ -63,5 +63,8 @@ defmodule AuctionHouseWeb.Endpoint do
   def request_log_level(%{path_info: ["users", "settings", "confirm-email", _token]}),
     do: false
 
+  # Called every few seconds.
+  def request_log_level(%{path_info: ["health"]}), do: false
+
   def request_log_level(_conn), do: :info
 end

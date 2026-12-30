@@ -1,9 +1,17 @@
 defmodule AuctionHouse do
   @moduledoc """
-  AuctionHouse keeps the contexts that define your domain
-  and business logic.
-
-  Contexts are also responsible for managing your data, regardless
-  if it comes from the database, an external API or others.
+  A live auction website. Bidding lives in `AuctionHouse.Auctions`, users in
+  `AuctionHouse.Accounts`.
   """
+
+  alias AuctionHouse.Repo
+
+  @doc "Whether the application can serve requests, which needs the database."
+  @spec healthy?() :: boolean()
+  def healthy? do
+    match?({:ok, _result}, Repo.query("SELECT 1", [], timeout: 2_000))
+  rescue
+    # The repo itself is not running.
+    RuntimeError -> false
+  end
 end

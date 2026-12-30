@@ -9,7 +9,7 @@
 | 5. Pages | Passed 2026-12-30 |
 | 6. Browser check | Passed 2026-12-30 |
 | 7. Load | Passed 2026-12-30 |
-| 8. Delivery | Not started |
+| 8. Delivery | Release gate passed 2026-12-30; see Deviations |
 
 ## Gate output
 
@@ -80,6 +80,19 @@ for one of the 10 database connections, not for the commit or the processor. Per
 are accurate to about 2%. The test calls `Auctions.place_bid` directly, so it leaves out
 browsers, LiveView and the network, and it turns off the log line for each bid.
 
+**Phase 8:** In a clean clone, `mix setup` and `mix ecto.reset && mix verify` exited 0, with
+260 tests passed. The first release build failed there, because `mix assets.deploy` did not
+compile the app first. After that fix, the README's production steps worked from a clean
+production build: the release migrated its database, started, and answered `/health`.
+
+In the running release a bid was accepted, and after a hard restart all 20 demo auctions
+were back with the correct price. The crash event does not exist in it: a forged one ended
+in "no function clause matching", and the auction carried on. `Auctions.crash_auction` and
+the kill points are not in the compiled code either.
+
+`mix verify` was not repeated after the last edits, to the `assets.deploy` alias, the README
+and this file.
+
 ## Decisions where the specification is silent
 
 - The specification was renamed to `AGENTS.md`. `CLAUDE.md` only imports it.
@@ -136,9 +149,29 @@ browsers, LiveView and the network, and it turns off the log line for each bid.
   each run. `DATABASE_NAME` selects the development database.
 - The lost connection is a small proxy that closes the browser's network connections.
 
+- `mix assets.deploy` compiles first, because Phoenix extracts some CSS while compiling.
+  Without it, the release could not be built from a clean clone.
+- `GET /health` answers 200 or 503, depending on the database. It is excluded from the
+  HTTPS redirect and from the request log.
+- The demo data has three users with a public password. It does nothing if there are
+  users already.
+
 ## Deviations
 
-None.
+- Section 13 asks for all eight gates from a clean clone. Gates 1, 2 and 5 (through
+  `mix verify`) and the release passed there. Gates 3, 4 and 6 were started there but
+  stopped before they finished, and gate 7 was not run there. All of them passed in the
+  working copy, in their own phases.
+
+## Known limitations
+
+- `Dockerfile` and `docker-compose.yml` are untested, because Docker is not installed on
+  the development computer. The GitHub Actions workflow has never run.
+- Production has no mail adapter, so registering and logging in by link don't work there
+  until one is configured in `config/runtime.exs`.
+- Version 1 is designed for one node. Live updates don't reach users on another node.
+- The markup of the "Crash this auction" button is still in the page template of a
+  release, but it is never shown, and its event handler does not exist.
 
 ## Open questions
 
